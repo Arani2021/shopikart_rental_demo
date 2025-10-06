@@ -1,7 +1,4 @@
-
-
 import React, { useState, useEffect } from "react";
-import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import {
   Container,
@@ -14,37 +11,72 @@ import {
   Alert,
   CircularProgress,
 } from "@mui/material";
-import { login, register, clearError } from "../features/authSlice";
+import { loginUser, registerUser } from "../services/api";
 
 const LoginPage = () => {
-  const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { loading, error, isAuthenticated } = useSelector((state) => state.auth);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
   const [isLogin, setIsLogin] = useState(true);
   const [formData, setFormData] = useState({ email: "", password: "", name: "" });
 
   useEffect(() => {
-    if (isAuthenticated) {
+    // Check if user is already logged in
+    const token = localStorage.getItem('userToken');
+    if (token) {
       navigate("/");
     }
-  }, [isAuthenticated, navigate]);
+  }, [navigate]);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (isLogin) {
-      dispatch(login({ email: formData.email, password: formData.password }));
-    } else {
-      dispatch(register({ name: formData.name, email: formData.email, password: formData.password }));
+    setLoading(true);
+    setError("");
+
+    try {
+      if (isLogin) {
+        // Login
+        if (!formData.email || !formData.password) {
+          setError("Please enter email and password");
+          setLoading(false);
+          return;
+        }
+
+        await loginUser(formData.email, formData.password);
+        navigate("/");
+      } else {
+        // Register
+        if (!formData.name || !formData.email || !formData.password) {
+          setError("Please fill all fields");
+          setLoading(false);
+          return;
+        }
+
+        await registerUser({
+          name: formData.name,
+          email: formData.email,
+          password: formData.password
+        });
+        
+        navigate("/");
+      }
+    } catch (err) {
+      console.error("Auth error:", err);
+      setError(err.message || "Authentication failed. Please try again.");
+    } finally {
+      setLoading(false);
     }
   };
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
+    setError("");
   };
 
   const toggleMode = () => {
     setIsLogin(!isLogin);
-    dispatch(clearError());
+    setError("");
+    setFormData({ email: "", password: "", name: "" });
   };
 
   return (
@@ -93,6 +125,7 @@ const LoginPage = () => {
             fullWidth
             label="Email Address"
             name="email"
+            type="email"
             value={formData.email}
             onChange={handleChange}
             disabled={loading}
@@ -119,7 +152,7 @@ const LoginPage = () => {
             {loading ? <CircularProgress size={24} color="inherit" /> : isLogin ? "Sign In" : "Sign Up"}
           </Button>
           <Box textAlign="center">
-            <Link component="button" variant="body2" onClick={toggleMode} disabled={loading}>
+            <Link component="button" variant="body2" onClick={toggleMode} disabled={loading} type="button">
               {isLogin ? "Don't have an account? Sign Up" : "Already have an account? Sign In"}
             </Link>
           </Box>
